@@ -21,6 +21,7 @@
             align-items: center;
             justify-content: center;
             height: 100vh;
+            height: 100dvh;
             overflow: hidden;
         }
         .card-screen {
@@ -33,6 +34,8 @@
             border: 1px solid rgba(236, 227, 229, 0.45);
             box-shadow: 0 12px 40px rgba(218, 189, 196, 0.35);
             z-index: 20;
+            max-height: 94dvh;
+            overflow-y: auto;
         }
         h1 {
             color: #ddf00a;
@@ -129,6 +132,7 @@
             width: 100%;
             max-width: 480px;
             height: 100vh;
+            height: 100dvh;
             background: #080e1a;
             overflow: hidden;
         }
@@ -244,24 +248,34 @@
             width: 100%;
             height: 100%;
         }
+
+        /* Controls Layout: Boost above Left button, Left on bottom-left, Right on bottom-right */
         #controls-bar {
             position: absolute;
-            bottom: 18px;
+            bottom: 28px;
+            bottom: calc(24px + env(safe-area-inset-bottom, 12px));
             left: 0;
             right: 0;
             display: flex;
             justify-content: space-between;
-            align-items: center;
-            padding: 0 20px;
-            z-index: 10;
+            align-items: flex-end;
+            padding: 0 22px;
+            z-index: 30;
+            pointer-events: none;
         }
-        .steer-group { display: flex; gap: 14px; }
+        .left-cluster {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            pointer-events: auto;
+        }
         .ctrl-btn {
-            width: 66px;
-            height: 66px;
-            background: rgba(255, 255, 255, 0.16);
+            width: 68px;
+            height: 68px;
+            background: rgba(255, 255, 255, 0.22);
             backdrop-filter: blur(4px);
-            border: 2px solid rgba(255, 255, 255, 0.45);
+            border: 2px solid rgba(255, 255, 255, 0.55);
             border-radius: 50%;
             color: white;
             font-size: 24px;
@@ -269,24 +283,46 @@
             align-items: center;
             justify-content: center;
             touch-action: none;
+            cursor: pointer;
+            pointer-events: auto;
         }
         .ctrl-btn:active, .ctrl-btn.active {
-            background: rgba(255, 65, 108, 0.75);
+            background: rgba(255, 65, 108, 0.85);
             border-color: #fff;
         }
         #nitro-btn {
-            width: 78px;
-            height: 66px;
+            width: 68px;
+            height: 62px;
             border-radius: 18px;
             background: linear-gradient(45deg, #0284c7, #38bdf8);
             border: 2px solid #bae6fd;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: bold;
             flex-direction: column;
+            line-height: 1.15;
+            box-shadow: 0 4px 14px rgba(56, 189, 248, 0.45);
         }
         #nitro-btn:active, #nitro-btn.active {
             background: linear-gradient(45deg, #f59e0b, #ef4444);
             transform: scale(0.95);
+        }
+        @media (max-width: 380px) {
+            .ctrl-btn {
+                width: 60px;
+                height: 60px;
+                font-size: 21px;
+            }
+            #nitro-btn {
+                width: 62px;
+                height: 56px;
+                font-size: 12px;
+            }
+            .left-cluster {
+                gap: 12px;
+            }
+            #controls-bar {
+                padding: 0 16px;
+            }
         }
         #climax-canvas {
             width: 100%;
@@ -365,11 +401,11 @@
         <canvas id="gameCanvas"></canvas>
 
         <div id="controls-bar">
-            <div class="steer-group">
+            <div class="left-cluster">
+                <div class="ctrl-btn" id="nitro-btn">🔥<br>NITRO</div>
                 <div class="ctrl-btn" id="left-btn">◀</div>
-                <div class="ctrl-btn" id="right-btn">▶</div>
             </div>
-            <div class="ctrl-btn" id="nitro-btn">🔥<br>NITRO</div>
+            <div class="ctrl-btn" id="right-btn">▶</div>
         </div>
     </div>
 
@@ -560,9 +596,11 @@
 
         function resizeCanvas() {
             const container = document.getElementById('game-container');
+            if (!container || container.style.display === 'none') return;
             canvas.width = container.clientWidth;
             canvas.height = container.clientHeight;
         }
+        window.addEventListener('resize', resizeCanvas);
 
         function triggerDialogue(text) {
             const toast = document.getElementById('story-toast');
@@ -676,7 +714,7 @@
             };
         }
 
-        // Keyboard & Touch Controls
+        // Keyboard, Touch & Mouse Controls (Works on Mobile & Laptop)
         window.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.Left = true;
             if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.Right = true;
@@ -688,426 +726,402 @@
             if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') keys.Nitro = false;
         });
 
-        function bindTouch(btnId, keyName) {
+        function bindControl(btnId, keyName) {
             const btn = document.getElementById(btnId);
-            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyName] = true; btn.classList.add('active'); });
-            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyName] = false; btn.classList.remove('active'); });
-            btn.addEventListener('touchcancel', () => { keys[keyName] = false; btn.classList.remove('active'); });
+            const startPress = (e) => { if (e.cancelable) e.preventDefault(); keys[keyName] = true; btn.classList.add('active'); };
+            const endPress = (e) => { if (e && e.cancelable) e.preventDefault(); keys[keyName] = false; btn.classList.remove('active'); };
+            btn.addEventListener('touchstart', startPress, { passive: false });
+            btn.addEventListener('touchend', endPress, { passive: false });
+            btn.addEventListener('touchcancel', endPress);
+            btn.addEventListener('mousedown', startPress);
+            btn.addEventListener('mouseup', endPress);
+            btn.addEventListener('mouseleave', endPress);
         }
-        bindTouch('left-btn', 'Left');
-        bindTouch('right-btn', 'Right');
-        bindTouch('nitro-btn', 'Nitro');
+        bindControl('left-btn', 'Left');
+        bindControl('right-btn', 'Right');
+        bindControl('nitro-btn', 'Nitro');
 
         // Spawn Traffic & Power-ups
         function spawnEntities() {
-            const lanes = [-0.68, -0.23, 0.23, 0.68];
+            const lanes = [-0.65, -0.22, 0.22, 0.65];
+            const progress = distanceCovered / totalDistance;
+            const spawnChance = 0.032 + progress * 0.025;
 
-            if (Math.random() < 0.046) {
-                const laneIdx = Math.floor(Math.random() * 4);
-                const types = ['car', 'truck', 'auto'];
-                const type = types[Math.floor(Math.random() * types.length)];
-                const colors = ['#ef4444', '#3b82f6', '#a855f7', '#10b981', '#f97316'];
-
-                let blocked = traffic.some(v => v.z < 0.18 && Math.abs(v.laneX - lanes[laneIdx]) < 0.3);
-                if (!blocked) {
-                    const canSwitch = Math.random() < 0.32;
-                    let targetIdx = laneIdx;
-                    if (canSwitch) {
-                        targetIdx = laneIdx === 0 ? 1 : (laneIdx === 3 ? 2 : laneIdx + (Math.random() > 0.5 ? 1 : -1));
-                    }
-
+            if (Math.random() < spawnChance) {
+                const lane = lanes[Math.floor(Math.random() * lanes.length)];
+                if (!traffic.some(t => t.z < 0.22 && Math.abs(t.laneX - lane) < 0.35)) {
+                    const types = [
+                        { name: 'car', color: '#3b82f6', w: 0.28, h: 0.16, spd: 0.0045 },
+                        { name: 'taxi', color: '#eab308', w: 0.28, h: 0.16, spd: 0.0048 },
+                        { name: 'truck', color: '#ef4444', w: 0.34, h: 0.26, spd: 0.0034 },
+                        { name: 'bus', color: '#10b981', w: 0.36, h: 0.28, spd: 0.0032 }
+                    ];
+                    const chosen = types[Math.floor(Math.random() * types.length)];
                     traffic.push({
+                        laneX: lane,
+                        targetLaneX: lane,
                         z: 0.02,
-                        laneX: lanes[laneIdx],
-                        targetLaneX: lanes[targetIdx],
-                        switching: canSwitch,
-                        type: type,
-                        color: type === 'auto' ? '#facc15' : (type === 'truck' ? '#d97706' : colors[Math.floor(Math.random() * colors.length)]),
-                        speedFactor: 0.35 + Math.random() * 0.2,
-                        honked: false,
-                        nearMissed: false
+                        ...chosen,
+                        nearMissed: false,
+                        laneSwitched: false
                     });
                 }
             }
 
-            // Spawn Power-up (Shield or +10s Clock)
-            if (Math.random() < 0.008 && powerups.length < 2) {
-                const laneIdx = Math.floor(Math.random() * 4);
-                const pType = Math.random() > 0.45 ? 'shield' : 'clock';
-                powerups.push({ z: 0.02, laneX: lanes[laneIdx], type: pType });
+            if (Math.random() < 0.007 && powerups.length < 2) {
+                const lane = lanes[Math.floor(Math.random() * lanes.length)];
+                if (!traffic.some(t => t.z < 0.25 && Math.abs(t.laneX - lane) < 0.3)) {
+                    const pType = Math.random() < 0.5 ? 'shield' : 'time';
+                    powerups.push({ laneX: lane, z: 0.02, type: pType });
+                }
             }
         }
 
-        function project3D(laneX, z) {
+        function project3D(laneX, z, w, h) {
             const horizonY = canvas.height * 0.36;
-            const groundH = canvas.height - horizonY;
-            const persp = Math.pow(z, 1.45);
-            const screenY = horizonY + persp * groundH;
-            const roadHalfWidth = (canvas.width * 0.05) + persp * (canvas.width * 0.44);
+            const roadHeight = canvas.height - horizonY;
+            const scale = Math.pow(z, 1.35);
+            const screenY = horizonY + scale * roadHeight;
+            const roadHalfWidth = (canvas.width * 0.06) + scale * (canvas.width * 0.44);
             const screenX = (canvas.width / 2) + laneX * roadHalfWidth;
-            return { x: screenX, y: screenY, scale: 0.1 + persp * 0.9, roadHalfWidth };
+            return {
+                x: screenX,
+                y: screenY,
+                w: w * roadHalfWidth * 2,
+                h: h * roadHeight * scale,
+                scale: scale
+            };
         }
 
-        function draw3DWorld(progress) {
+        function drawEnvironment() {
             const horizonY = canvas.height * 0.36;
+            const progress = Math.min(1, distanceCovered / totalDistance);
 
-            // Dynamic Sky: Sunset (0 - 45%) -> Deep Dusk/Night Rain (45% - 100%)
-            const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-            if (progress < 0.45) {
-                sky.addColorStop(0, '#3b0764');
-                sky.addColorStop(0.6, '#be123c');
-                sky.addColorStop(1, '#f97316');
+            // Sunset to Night Rain Sky
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+            if (progress < 0.5) {
+                skyGrad.addColorStop(0, '#1e1b4b');
+                skyGrad.addColorStop(0.55, '#be185d');
+                skyGrad.addColorStop(1, '#f97316');
             } else {
-                sky.addColorStop(0, '#020617');
-                sky.addColorStop(1, '#1e1b4b');
+                skyGrad.addColorStop(0, '#020617');
+                skyGrad.addColorStop(0.6, '#0f172a');
+                skyGrad.addColorStop(1, '#1e293b');
             }
-            ctx.fillStyle = sky;
+            ctx.fillStyle = skyGrad;
             ctx.fillRect(0, 0, canvas.width, horizonY);
 
-            // Setting Sun or Moon
-            if (progress < 0.45) {
-                ctx.fillStyle = '#fde047';
+            // Setting Sun
+            if (progress < 0.65) {
+                ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
                 ctx.beginPath();
-                ctx.arc(canvas.width * 0.5, horizonY - 12 + (progress * 30), 26, 0, Math.PI * 2);
+                ctx.arc(canvas.width / 2, horizonY - 12 + progress * 25, 34, 0, Math.PI * 2);
                 ctx.fill();
             }
 
-            // Distant City Skyline
-            ctx.fillStyle = '#0f172a';
-            for (let sx = 0; sx < canvas.width; sx += 28) {
-                const sh = 18 + ((sx * 7) % 32);
-                ctx.fillRect(sx, horizonY - sh, 24, sh);
-            }
-
-            // Ground / Sidewalk
-            ctx.fillStyle = '#1e293b';
+            // Ground / Grass
+            ctx.fillStyle = '#064e3b';
             ctx.fillRect(0, horizonY, canvas.width, canvas.height - horizonY);
 
-            // 3D Road (Wet reflective sheen during rain)
-            const topW = canvas.width * 0.05;
-            const botW = canvas.width * 0.49;
-            ctx.fillStyle = progress >= 0.45 ? '#111827' : '#18181b';
-            ctx.beginPath();
-            ctx.moveTo(canvas.width / 2 - topW, horizonY);
-            ctx.lineTo(canvas.width / 2 + topW, horizonY);
-            ctx.lineTo(canvas.width / 2 + botW, canvas.height);
-            ctx.lineTo(canvas.width / 2 - botW, canvas.height);
-            ctx.closePath();
-            ctx.fill();
+            // City Buildings on Left & Right
+            buildings.sort((a, b) => a.z - b.z).forEach(b => {
+                const pL = project3D(-1.35, b.z, 0.45, 0);
+                const pR = project3D(1.35, b.z, 0.45, 0);
+                const bH = b.h * pL.scale * 1.6;
+                const bW = 48 * pL.scale + 8;
 
-            // Yellow Side Curbs
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.moveTo(canvas.width / 2 - topW, horizonY);
-            ctx.lineTo(canvas.width / 2 - botW, canvas.height);
-            ctx.moveTo(canvas.width / 2 + topW, horizonY);
-            ctx.lineTo(canvas.width / 2 + botW, canvas.height);
-            ctx.stroke();
-
-            // Lane Lines
-            const lanePositions = [-0.45, 0, 0.45];
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-            for (let seg = 0; seg < 12; seg++) {
-                let z1 = ((seg / 12) + roadStripeOffset) % 1;
-                let z2 = z1 + 0.045;
-                if (z2 > 1) continue;
-                const p1 = project3D(0, z1);
-                ctx.lineWidth = Math.max(1, p1.scale * 4);
-                lanePositions.forEach(lx => {
-                    const start = project3D(lx, z1);
-                    const end = project3D(lx, z2);
-                    ctx.beginPath();
-                    ctx.moveTo(start.x, start.y);
-                    ctx.lineTo(end.x, end.y);
-                    ctx.stroke();
-                });
-            }
-
-            // 3D City Buildings
-            buildings.sort((a, b) => a.z - b.z);
-            buildings.forEach(b => {
-                const p = project3D(0, b.z);
-                const bW = 55 * p.scale;
-                const bH = b.h * p.scale;
-
-                const lx = (canvas.width / 2) - p.roadHalfWidth - bW - (8 * p.scale);
                 ctx.fillStyle = b.leftCol;
-                ctx.fillRect(lx, p.y - bH, bW, bH);
-                ctx.fillStyle = b.winCol;
-                if (p.scale > 0.25) {
-                    ctx.fillRect(lx + bW * 0.2, p.y - bH * 0.75, bW * 0.2, bH * 0.15);
-                    ctx.fillRect(lx + bW * 0.6, p.y - bH * 0.45, bW * 0.2, bH * 0.15);
-                }
-
-                const rx = (canvas.width / 2) + p.roadHalfWidth + (8 * p.scale);
+                ctx.fillRect(pL.x - bW / 2, pL.y - bH, bW, bH);
                 ctx.fillStyle = b.rightCol;
-                ctx.fillRect(rx, p.y - bH, bW, bH);
-                ctx.fillStyle = b.winCol;
-                if (p.scale > 0.25) {
-                    ctx.fillRect(rx + bW * 0.2, p.y - bH * 0.75, bW * 0.2, bH * 0.15);
-                    ctx.fillRect(rx + bW * 0.6, p.y - bH * 0.45, bW * 0.2, bH * 0.15);
+                ctx.fillRect(pR.x - bW / 2, pR.y - bH, bW, bH);
+
+                if (pL.scale > 0.25) {
+                    ctx.fillStyle = b.winCol;
+                    ctx.fillRect(pL.x - bW * 0.2, pL.y - bH * 0.75, bW * 0.18, bH * 0.14);
+                    ctx.fillRect(pR.x + bW * 0.05, pR.y - bH * 0.65, bW * 0.18, bH * 0.14);
                 }
             });
-        }
 
-        function drawPowerups() {
-            powerups.forEach(pu => {
-                const p = project3D(pu.laneX, pu.z);
-                const radius = Math.max(6, 20 * p.scale);
-                const y = p.y - radius - (6 * p.scale);
-
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(p.x, y, radius, 0, Math.PI * 2);
-                ctx.fillStyle = pu.type === 'shield' ? 'rgba(14, 165, 233, 0.85)' : 'rgba(234, 179, 8, 0.9)';
-                ctx.fill();
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = '#ffffff';
-                ctx.stroke();
-
-                ctx.font = `${Math.round(radius * 1.1)}px Arial`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(pu.type === 'shield' ? '🛡️' : '⏱️', p.x, y);
-                ctx.restore();
-            });
-        }
-
-        function draw3DTraffic(isRaining) {
-            traffic.sort((a, b) => a.z - b.z);
-            traffic.forEach(v => {
-                const p = project3D(v.laneX, v.z);
-                let baseW = v.type === 'truck' ? 68 : (v.type === 'auto' ? 46 : 58);
-                let baseH = v.type === 'truck' ? 75 : (v.type === 'auto' ? 52 : 44);
-
-                const w = baseW * p.scale;
-                const h = baseH * p.scale;
-                const x = p.x - w / 2;
-                const y = p.y - h;
-
-                // Wet road red tail-light reflection during rain
-                if (isRaining) {
-                    ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
-                    ctx.fillRect(x, p.y, w, 14 * p.scale);
-                } else {
-                    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-                    ctx.fillRect(x - 2, p.y - 3, w + 4, 6 * p.scale);
-                }
-
-                ctx.fillStyle = v.color;
-                ctx.beginPath();
-                ctx.roundRect(x, y, w, h, 6 * p.scale);
-                ctx.fill();
-
-                ctx.fillStyle = v.type === 'truck' ? '#f8fafc' : '#0f172a';
-                ctx.fillRect(x + w * 0.12, y + h * 0.15, w * 0.76, h * 0.35);
-
-                ctx.fillStyle = '#ff0000';
-                ctx.fillRect(x + w * 0.1, y + h * 0.68, w * 0.22, h * 0.14);
-                ctx.fillRect(x + w * 0.68, y + h * 0.68, w * 0.22, h * 0.14);
-
-                if (v.switching && Math.abs(v.laneX - v.targetLaneX) > 0.02) {
-                    if (Math.floor(Date.now() / 150) % 2 === 0) {
-                        ctx.fillStyle = '#fbbf24';
-                        const indX = v.targetLaneX > v.laneX ? x + w * 0.82 : x + w * 0.04;
-                        ctx.fillRect(indX, y + h * 0.68, w * 0.14, h * 0.14);
-                    }
-                }
-            });
-        }
-
-        function draw3DPlayerSuperbike() {
-            const p = project3D(player.laneX, 0.94);
-            const bikeColor = BIKE_SPECS[selectedBikeKey].color;
-
-            ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(player.tilt * Math.PI / 180);
-
-            // Protective Shield Bubble
-            if (hasShield) {
-                ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-                ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(0, -45, 48, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
-            }
-
-            ctx.fillStyle = 'rgba(0,0,0,0.6)';
-            ctx.beginPath();
-            ctx.ellipse(0, 2, 22, 7, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = '#09090b';
-            ctx.beginPath();
-            ctx.roundRect(-8, -26, 16, 28, 6);
-            ctx.fill();
-
-            if (keys.Nitro || nearMissTimer > 0) {
-                ctx.fillStyle = nearMissTimer > 0 ? '#facc15' : '#38bdf8';
-                ctx.beginPath();
-                ctx.moveTo(-6, -12);
-                ctx.lineTo(0, 14 + Math.random() * 14);
-                ctx.lineTo(6, -12);
-                ctx.fill();
-            }
-
-            ctx.fillStyle = bikeColor;
-            ctx.beginPath();
-            ctx.moveTo(-16, -24);
-            ctx.lineTo(16, -24);
-            ctx.lineTo(11, -46);
-            ctx.lineTo(-11, -46);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.fillStyle = '#ffedd5';
-            ctx.fillRect(-7, -30, 14, 4);
-
+            // 3D Road Trapezoid
+            const topHalf = canvas.width * 0.06;
+            const botHalf = canvas.width * 0.50;
             ctx.fillStyle = '#1e293b';
             ctx.beginPath();
-            ctx.roundRect(-14, -68, 28, 30, 10);
+            ctx.moveTo(canvas.width / 2 - topHalf, horizonY);
+            ctx.lineTo(canvas.width / 2 + topHalf, horizonY);
+            ctx.lineTo(canvas.width / 2 + botHalf, canvas.height);
+            ctx.lineTo(canvas.width / 2 - botHalf, canvas.height);
+            ctx.closePath();
             ctx.fill();
 
-            ctx.fillStyle = '#ffffff';
+            // Road Side Borders
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 4;
             ctx.beginPath();
-            ctx.arc(0, -76, 11, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.strokeStyle = '#09090b';
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.moveTo(0, -72);
-            ctx.quadraticCurveTo(Math.sin(Date.now() * 0.015) * 10, -55, 0, -42);
+            ctx.moveTo(canvas.width / 2 - topHalf, horizonY);
+            ctx.lineTo(canvas.width / 2 - botHalf, canvas.height);
+            ctx.moveTo(canvas.width / 2 + topHalf, horizonY);
+            ctx.lineTo(canvas.width / 2 + botHalf, canvas.height);
             ctx.stroke();
+
+            // 4-Lane Dashed Dividers
+            const laneMarks = [-0.44, 0, 0.44];
+            laneMarks.forEach(lx => {
+                for (let i = 0; i < 12; i++) {
+                    let z1 = ((i / 12) + roadStripeOffset) % 1;
+                    let z2 = z1 + 0.04;
+                    if (z2 > 1) continue;
+                    const p1 = project3D(lx, z1, 0, 0);
+                    const p2 = project3D(lx, z2, 0, 0);
+                    ctx.strokeStyle = lx === 0 ? 'rgba(250, 204, 21, 0.7)' : 'rgba(255, 255, 255, 0.45)';
+                    ctx.lineWidth = Math.max(1.5, p1.scale * 4);
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+                }
+            });
+
+            // Airport Terminal Landmark near Finish
+            if (progress > 0.82) {
+                const apScale = (progress - 0.82) / 0.18;
+                const apW = 120 * apScale + 30;
+                const apH = 42 * apScale + 12;
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(canvas.width / 2 - apW / 2, horizonY - apH, apW, apH);
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(canvas.width / 2 - apW / 2, horizonY - apH, apW, apH);
+                ctx.fillStyle = '#fde047';
+                ctx.font = `bold ${Math.max(9, Math.floor(13 * apScale))}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText('✈️ AIRPORT', canvas.width / 2, horizonY - apH / 2 + 4);
+            }
+        }
+
+        function drawTrafficVehicle(v) {
+            const p = project3D(v.laneX, v.z, v.w, v.h);
+            const x = p.x - p.w / 2;
+            const y = p.y - p.h;
+
+            // Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(x - 2, p.y - 4, p.w + 4, 6);
+
+            // Vehicle Body
+            ctx.fillStyle = v.color;
+            ctx.beginPath();
+            ctx.roundRect(x, y, p.w, p.h, 5 * p.scale + 2);
+            ctx.fill();
+
+            // Windshield
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(x + p.w * 0.14, y + p.h * 0.14, p.w * 0.72, p.h * 0.34);
+
+            // Tail Lights
+            ctx.fillStyle = '#ff1e42';
+            ctx.fillRect(x + p.w * 0.08, y + p.h * 0.65, p.w * 0.2, p.h * 0.16);
+            ctx.fillRect(x + p.w * 0.72, y + p.h * 0.65, p.w * 0.2, p.h * 0.16);
+        }
+
+        function drawPowerup(pu) {
+            const p = project3D(pu.laneX, pu.z, 0.16, 0.16);
+            const radius = Math.max(10, p.w * 0.42);
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(p.x, p.y - radius, radius, 0, Math.PI * 2);
+            ctx.fillStyle = pu.type === 'shield' ? 'rgba(14, 165, 233, 0.9)' : 'rgba(245, 158, 11, 0.92)';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            ctx.fillStyle = '#fff';
+            ctx.font = `bold ${Math.max(11, Math.floor(radius * 1.1))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(pu.type === 'shield' ? '🛡️' : '⏱️', p.x, p.y - radius);
+            ctx.restore();
+        }
+
+        function drawPlayerBike() {
+            const p = project3D(player.laneX, 0.92, 0.15, 0.18);
+            const spec = BIKE_SPECS[selectedBikeKey];
+            const isBoosted = keys.Nitro || nearMissTimer > 0;
+
+            ctx.save();
+            ctx.translate(p.x, p.y - 10);
+            ctx.rotate(player.tilt);
+
+            // Shield Aura
+            if (hasShield) {
+                ctx.beginPath();
+                ctx.arc(0, -28, 44, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+                ctx.fill();
+            }
+
+            // Nitro / Near-Miss Exhaust Flame
+            if (isBoosted) {
+                ctx.fillStyle = nearMissTimer > 0 ? '#facc15' : '#38bdf8';
+                ctx.beginPath();
+                ctx.moveTo(-7, 2);
+                ctx.lineTo(7, 2);
+                ctx.lineTo(0, 22 + Math.random() * 14);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Rear Tire
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(-7, -14, 14, 24);
+
+            // Superbike Fairing
+            ctx.fillStyle = spec.color;
+            ctx.beginPath();
+            ctx.moveTo(-14, -12);
+            ctx.lineTo(14, -12);
+            ctx.lineTo(9, -38);
+            ctx.lineTo(-9, -38);
+            ctx.closePath();
+            ctx.fill();
+
+            // Rider Jacket & Flowing Scarf
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(-10, -48, 20, 22);
+
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(6, -45);
+            ctx.quadraticCurveTo(22 + Math.sin(Date.now() * 0.02) * 6, -42, 28, -32);
+            ctx.stroke();
+
+            // Helmet
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(0, -56, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Visor
+            ctx.fillStyle = '#0284c7';
+            ctx.fillRect(-7, -59, 14, 5);
 
             ctx.restore();
         }
 
-        function drawRain(dt) {
-            ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
+        function drawRain() {
+            const progress = distanceCovered / totalDistance;
+            if (progress < 0.35) return;
+            ctx.strokeStyle = 'rgba(186, 230, 253, 0.32)';
             ctx.lineWidth = 1.2;
             ctx.beginPath();
             raindrops.forEach(r => {
                 ctx.moveTo(r.x, r.y);
-                ctx.lineTo(r.x - 2, r.y + r.len);
-                r.y += 16 * dt;
-                r.x -= 2 * dt;
-                if (r.y > canvas.height) {
-                    r.y = -15;
-                    r.x = Math.random() * canvas.width;
-                }
+                ctx.lineTo(r.x - 3, r.y + r.len);
+                r.y += 14;
+                r.x -= 2;
+                if (r.y > canvas.height) { r.y = -10; r.x = Math.random() * canvas.width; }
             });
             ctx.stroke();
         }
 
-        function gameLoop(timestamp) {
+        function gameLoop(now) {
             if (!gameActive) return;
+            const dt = Math.min((now - lastFrameTime) / 16.67, 2.5);
+            lastFrameTime = now;
 
-            const dt = Math.min((timestamp - lastFrameTime) / 16.67, 2);
-            lastFrameTime = timestamp;
-
+            const spec = BIKE_SPECS[selectedBikeKey];
             if (nearMissTimer > 0) nearMissTimer -= dt;
+
             const isBoosted = keys.Nitro || nearMissTimer > 0;
-            currentSpeed = isBoosted ? baseSpeed * 1.65 : baseSpeed;
+            const targetSpeed = baseSpeed * (keys.Nitro ? 1.52 : 1) * (nearMissTimer > 0 ? 1.25 : 1);
+            currentSpeed += (targetSpeed - currentSpeed) * 0.1 * dt;
             updateEngineSound(isBoosted);
 
-            document.getElementById('speed-display').innerText = Math.round(currentSpeed * 14.5);
+            // Steering (Keyboard, Touch, or Mobile Tilt)
+            let steerInput = 0;
+            if (keys.Left) steerInput -= 1;
+            if (keys.Right) steerInput += 1;
+            if (tiltEnabled && Math.abs(tiltGamma) > 3) {
+                steerInput += tiltGamma / 22;
+            }
+            steerInput = Math.max(-1.2, Math.min(1.2, steerInput));
 
-            roadStripeOffset = (roadStripeOffset + currentSpeed * 0.0022 * dt) % (1 / 12);
+            player.laneX += steerInput * spec.steer * dt;
+            player.laneX = Math.max(-0.82, Math.min(0.82, player.laneX));
+            player.tilt += (steerInput * 0.18 - player.tilt) * 0.2 * dt;
+
+            // Update Distance & HUD
             distanceCovered += currentSpeed * dt;
+            const remainingPct = Math.max(0, Math.ceil(100 - (distanceCovered / totalDistance) * 100));
+            document.getElementById('dist-display').innerText = `${remainingPct}%`;
+            document.getElementById('speed-display').innerText = Math.floor(currentSpeed * 13.5);
 
-            buildings.forEach(b => {
-                b.z += currentSpeed * 0.0018 * dt;
-                if (b.z > 1.05) Object.assign(b, createBuilding(0.02));
-            });
-
-            let progress = distanceCovered / totalDistance;
-            let remainingPercent = Math.max(0, Math.ceil((1 - progress) * 100));
-            document.getElementById('dist-display').innerText = remainingPercent + "%";
-
-            if (progress > 0.25 && !shownDialogues.d1) {
-                shownDialogues.d1 = true;
-                triggerDialogue(`"The sun is setting... I have to hurry!"`);
-            } else if (progress > 0.45 && !shownDialogues.d2) {
-                shownDialogues.d2 = true;
-                triggerDialogue(`"It's starting to rain! Hold tight, ${boy}!"`);
-            } else if (progress > 0.85 && !shownDialogues.d3) {
-                shownDialogues.d3 = true;
-                document.getElementById('heartbeat-overlay').classList.add('pulse-danger');
-                triggerDialogue(`"Airport Terminal ahead! Push the Nitro!"`);
+            // Story Milestones
+            if (remainingPct <= 70 && !shownDialogues.d70) {
+                shownDialogues.d70 = true;
+                triggerDialogue(`"Traffic is getting crazy... Hold on ${boy}!"`);
+            } else if (remainingPct <= 35 && !shownDialogues.d35) {
+                shownDialogues.d35 = true;
+                triggerDialogue(`"Rain is starting! I won't let you leave!"`);
+            } else if (remainingPct <= 12 && !shownDialogues.d12) {
+                shownDialogues.d12 = true;
+                triggerDialogue(`"I can see the Airport lights! Almost there!"`);
             }
 
             if (distanceCovered >= totalDistance) {
-                endGame("airport");
+                endGame("arrived");
                 return;
             }
 
-            // Player Steering (Keyboard/Touch + Mobile Tilt)
-            const steerSpeed = BIKE_SPECS[selectedBikeKey].steer * dt;
-            if (keys.Left && player.laneX > -0.82) {
-                player.laneX -= steerSpeed;
-                player.tilt = -14;
-            } else if (keys.Right && player.laneX < 0.82) {
-                player.laneX += steerSpeed;
-                player.tilt = 14;
-            } else if (tiltEnabled && Math.abs(tiltGamma) > 3) {
-                player.laneX += (tiltGamma / 30) * steerSpeed * 1.1;
-                player.laneX = Math.max(-0.82, Math.min(0.82, player.laneX));
-                player.tilt = (tiltGamma / 30) * 15;
-            } else {
-                player.tilt = 0;
-            }
+            // Road Stripes & Buildings
+            roadStripeOffset = (roadStripeOffset + (currentSpeed * 0.0022) * dt) % 1;
+            buildings.forEach(b => {
+                b.z += (currentSpeed * 0.0016) * dt;
+                if (b.z > 1.05) {
+                    Object.assign(b, createBuilding(0.03));
+                }
+            });
 
             spawnEntities();
 
-            // Update Power-ups
-            for (let i = powerups.length - 1; i >= 0; i--) {
-                let pu = powerups[i];
-                pu.z += (currentSpeed * 0.0016) * dt;
-                if (pu.z > 0.88 && pu.z < 0.98 && Math.abs(pu.laneX - player.laneX) < 0.24) {
-                    if (pu.type === 'shield') {
-                        hasShield = true;
-                        document.getElementById('shield-badge').style.display = 'block';
-                        triggerBonusToast("🛡️ SHIELD ACTIVATED!", "rgba(14, 165, 233, 0.95)");
-                        playTone(440, 880, 0.25);
-                    } else {
-                        timeLeft += 10;
-                        triggerBonusToast("⏱️ +10 SECONDS ADDED!", "rgba(34, 197, 94, 0.95)");
-                        playTone(520, 780, 0.25);
-                    }
-                    powerups.splice(i, 1);
-                    continue;
-                }
-                if (pu.z > 1.08) powerups.splice(i, 1);
-            }
-
-            // Update Traffic, Near-Miss Boost & Crash Logic
+            // Update Traffic & Check Collisions / Near-Miss
             for (let i = traffic.length - 1; i >= 0; i--) {
-                let v = traffic[i];
-                v.z += (currentSpeed * 0.0014 * v.speedFactor) * dt;
+                const v = traffic[i];
+                v.z += (currentSpeed * 0.0014 - v.spd) * dt;
 
-                if (v.switching && v.z > 0.2) {
-                    v.laneX += (v.targetLaneX - v.laneX) * 0.035 * dt;
+                // Subtle Lane Change on Harder Progress
+                if (!v.laneSwitched && v.z > 0.35 && v.z < 0.45 && Math.random() < 0.015) {
+                    v.laneSwitched = true;
+                    const shift = v.laneX > 0 ? -0.43 : 0.43;
+                    v.targetLaneX = Math.max(-0.65, Math.min(0.65, v.laneX + shift));
+                }
+                v.laneX += (v.targetLaneX - v.laneX) * 0.05 * dt;
+
+                // Near-Miss Detection
+                if (!v.nearMissed && v.z > 0.86 && v.z < 0.96) {
+                    const distX = Math.abs(player.laneX - v.laneX);
+                    if (distX >= 0.17 && distX <= 0.31) {
+                        v.nearMissed = true;
+                        nearMissTimer = 95;
+                        nearMissCount++;
+                        playTone(520, 880, 0.18, 'triangle');
+                        triggerBonusToast(`🔥 NEAR MISS! +SPEED BOOST (${nearMissCount}x)`);
+                    }
                 }
 
-                if (!v.honked && v.z > 0.75 && Math.abs(v.laneX - player.laneX) < 0.35) {
-                    v.honked = true;
-                    playTone(420, 340, 0.25, 'triangle');
-                }
-
-                // Collision Check
-                if (v.z > 0.89 && v.z < 0.97 && Math.abs(v.laneX - player.laneX) < 0.22) {
+                // Crash Detection
+                if (v.z > 0.87 && v.z < 0.96 && Math.abs(player.laneX - v.laneX) < 0.17) {
                     if (hasShield) {
-                        // Shield absorbs the crash!
                         hasShield = false;
                         document.getElementById('shield-badge').style.display = 'none';
-                        triggerBonusToast("💥 SHIELD SAVED YOU!", "rgba(56, 189, 248, 0.95)");
-                        playCrashSound();
                         traffic.splice(i, 1);
+                        playTone(300, 140, 0.25, 'sawtooth');
+                        triggerBonusToast('🛡️ SHIELD SAVED YOU!', 'rgba(14, 165, 233, 0.95)');
                         continue;
                     } else {
                         playCrashSound();
@@ -1116,108 +1130,100 @@
                     }
                 }
 
-                // Near-Miss Close Call Check (passed closely without hitting)
-                if (!v.nearMissed && v.z >= 0.97 && Math.abs(v.laneX - player.laneX) < 0.36) {
-                    v.nearMissed = true;
-                    nearMissTimer = 90; // ~1.5 seconds free speed boost
-                    nearMissCount++;
-                    triggerBonusToast("🔥 CLOSE CALL! SPEED BOOST!");
-                    playTone(300, 600, 0.18);
-                }
-
                 if (v.z > 1.08) traffic.splice(i, 1);
             }
 
-            const isRaining = progress >= 0.45;
-            draw3DWorld(progress);
-            drawPowerups();
-            draw3DTraffic(isRaining);
-            draw3DPlayerSuperbike();
-            if (isRaining) drawRain(dt);
+            // Update Power-ups
+            for (let i = powerups.length - 1; i >= 0; i--) {
+                const pu = powerups[i];
+                pu.z += (currentSpeed * 0.0014) * dt;
+                if (pu.z > 0.86 && pu.z < 0.97 && Math.abs(player.laneX - pu.laneX) < 0.22) {
+                    if (pu.type === 'shield') {
+                        hasShield = true;
+                        document.getElementById('shield-badge').style.display = 'block';
+                        playTone(440, 880, 0.22);
+                        triggerBonusToast('🛡️ SHIELD ACTIVATED!', 'rgba(14, 165, 233, 0.95)');
+                    } else {
+                        timeLeft = Math.min(180, timeLeft + 10);
+                        playTone(600, 1050, 0.25);
+                        triggerBonusToast('⏱️ +10 SECONDS ADDED!', 'rgba(16, 185, 129, 0.95)');
+                    }
+                    powerups.splice(i, 1);
+                    continue;
+                }
+                if (pu.z > 1.08) powerups.splice(i, 1);
+            }
+
+            // Render Frame
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawEnvironment();
+            powerups.sort((a, b) => a.z - b.z).forEach(drawPowerup);
+            traffic.sort((a, b) => a.z - b.z).forEach(drawTrafficVehicle);
+            drawPlayerBike();
+            drawRain();
 
             requestAnimationFrame(gameLoop);
         }
 
-        // --- CLIMAX ANIMATION ---
-        function animateAirportClimax(isSecretHappyEnding) {
+        function drawClimaxScene(isHappyEnding) {
             const cCanvas = document.getElementById('climax-canvas');
-            cCanvas.style.display = 'block';
             const cCtx = cCanvas.getContext('2d');
-            playTone(90, 310, 3.8);
+            cCanvas.style.display = 'block';
+            let planeX = 40;
 
-            let planeX = 45, planeY = 115, planeAngle = 0, frame = 0;
-            const bikeColor = BIKE_SPECS[selectedBikeKey].color;
-
-            function drawClimax() {
-                frame++;
+            function animateClimax() {
                 cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
 
-                const sky = cCtx.createLinearGradient(0, 0, 0, 125);
-                sky.addColorStop(0, '#020617');
-                sky.addColorStop(1, isSecretHappyEnding ? '#1e3a8a' : '#1e1b4b');
-                cCtx.fillStyle = sky;
-                cCtx.fillRect(0, 0, cCanvas.width, 125);
+                // Night Airport Sky
+                cCtx.fillStyle = '#090d16';
+                cCtx.fillRect(0, 0, cCanvas.width, cCanvas.height);
 
-                cCtx.fillStyle = '#334155';
-                cCtx.fillRect(10, 82, 100, 43);
-                cCtx.fillStyle = '#18181b';
-                cCtx.fillRect(0, 125, cCanvas.width, 35);
-
-                for (let lx = 15; lx < cCanvas.width; lx += 32) {
-                    cCtx.fillStyle = (frame % 20 < 10) ? '#fbbf24' : '#78350f';
-                    cCtx.beginPath();
-                    cCtx.arc(lx, 129, 2.5, 0, Math.PI * 2);
-                    cCtx.fill();
-                }
-
-                // Girl & Selected Superbike
-                cCtx.fillStyle = bikeColor;
-                cCtx.fillRect(85, 114, 22, 9);
-                cCtx.fillStyle = '#ffffff';
+                // Runway
+                cCtx.fillStyle = '#1e293b';
+                cCtx.fillRect(0, 120, cCanvas.width, 40);
+                cCtx.strokeStyle = '#fde047';
+                cCtx.setLineDash([12, 10]);
                 cCtx.beginPath();
-                cCtx.arc(114, 110, 4, 0, Math.PI * 2);
-                cCtx.fill();
-                cCtx.fillRect(112, 114, 4, 10);
+                cCtx.moveTo(0, 140);
+                cCtx.lineTo(cCanvas.width, 140);
+                cCtx.stroke();
+                cCtx.setLineDash([]);
 
-                if (isSecretHappyEnding) {
-                    if (planeX < 210) planeX += 1.6;
-                    if (planeX >= 210) {
-                        cCtx.fillStyle = '#38bdf8';
-                        cCtx.beginPath();
-                        cCtx.arc(165, 110, 4, 0, Math.PI * 2);
-                        cCtx.fill();
-                        cCtx.fillRect(163, 114, 4, 10);
-                        cCtx.font = "16px Arial";
-                        cCtx.fillText("❤️", 132, 105);
-                    }
+                if (isHappyEnding) {
+                    // Secret Happy Ending: Boy & Girl Reunite at Terminal
+                    cCtx.fillStyle = '#38bdf8';
+                    cCtx.font = 'bold 14px sans-serif';
+                    cCtx.textAlign = 'center';
+                    cCtx.fillText('💖 FLIGHT STOPPED IN TIME! 💖', cCanvas.width / 2, 32);
+
+                    // Parked Airplane
+                    cCtx.font = '34px sans-serif';
+                    cCtx.fillText('✈️', 285, 105);
+
+                    // Girl & Boy Together
+                    cCtx.font = '28px sans-serif';
+                    cCtx.fillText('🏍️🧍‍♀️❤️🧍‍♂️', 135, 118);
                 } else {
-                    if (planeX < 410) {
-                        planeX += 2.2;
-                        if (planeX > 130) {
-                            planeY -= 1.2;
-                            planeAngle = -18;
-                        }
-                    }
+                    // Airplane Taking Off into the Sky
+                    planeX += 1.6;
+                    if (planeX > cCanvas.width + 40) planeX = 40;
+                    const planeY = Math.max(28, 112 - (planeX - 40) * 0.28);
+
+                    cCtx.save();
+                    cCtx.translate(planeX, planeY);
+                    cCtx.rotate(-0.22);
+                    cCtx.font = '30px sans-serif';
+                    cCtx.fillText('✈️', 0, 0);
+                    cCtx.restore();
+
+                    // Girl Watching from Terminal Gate
+                    cCtx.font = '26px sans-serif';
+                    cCtx.fillText('🏍️🧍‍♀️💔', 65, 118);
                 }
 
-                cCtx.save();
-                cCtx.translate(planeX, planeY);
-                cCtx.rotate(planeAngle * Math.PI / 180);
-                cCtx.fillStyle = '#f8fafc';
-                cCtx.beginPath();
-                cCtx.ellipse(0, 0, 26, 6, 0, 0, Math.PI * 2);
-                cCtx.fill();
-                cCtx.fillStyle = '#ff416c';
-                cCtx.beginPath();
-                cCtx.moveTo(-20, -2);
-                cCtx.lineTo(-28, -13);
-                cCtx.lineTo(-12, -2);
-                cCtx.fill();
-                cCtx.restore();
-
-                if (frame < 240) climaxAnimId = requestAnimationFrame(drawClimax);
+                climaxAnimId = requestAnimationFrame(animateClimax);
             }
-            drawClimax();
+            animateClimax();
         }
 
         function endGame(reason) {
@@ -1225,47 +1231,51 @@
             clearInterval(timerInterval);
             stopAudioSystem();
             document.getElementById('heartbeat-overlay').classList.remove('pulse-danger');
-
             document.getElementById('game-container').style.display = 'none';
             document.getElementById('end-screen').style.display = 'block';
 
-            const title = document.getElementById('end-title');
-            const story = document.getElementById('end-story');
-            const scoreSummary = document.getElementById('score-summary');
+            const titleEl = document.getElementById('end-title');
+            const storyEl = document.getElementById('end-story');
+            const scoreEl = document.getElementById('score-summary');
+            const timeTaken = 180 - timeLeft;
+            const minsTaken = Math.floor(timeTaken / 60);
+            const secsTaken = timeTaken % 60;
+            const formattedTaken = `${minsTaken}m ${secsTaken}s`;
 
-            const timeTaken = Math.max(1, 180 - timeLeft);
-            const mins = Math.floor(timeTaken / 60);
-            const secs = timeTaken % 60;
-            const formattedTime = `0${mins}:${secs < 10 ? '0' + secs : secs}`;
-            const distPercent = Math.min(100, Math.round((distanceCovered / totalDistance) * 100));
-
-            if (reason === "airport") {
+            if (reason === "arrived") {
                 if (!bestTimeRecord || timeTaken < parseInt(bestTimeRecord)) {
                     bestTimeRecord = timeTaken;
                     localStorage.setItem('airportBestTime', bestTimeRecord);
                 }
-                const bestMins = Math.floor(bestTimeRecord / 60);
-                const bestSecs = bestTimeRecord % 60;
-                const bestFormatted = `0${bestMins}:${bestSecs < 10 ? '0' + bestSecs : bestSecs}`;
+                const bestMin = Math.floor(bestTimeRecord / 60);
+                const bestSec = bestTimeRecord % 60;
 
+                // Secret Happy Ending if completed under 1m 45s (105 seconds)
                 if (timeTaken <= 105) {
-                    title.innerText = "SECRET HAPPY ENDING! ❤️🎉";
-                    story.innerHTML = `Incredible speed! <b>${girl}</b> reached the airport in record time (<b>${formattedTime}</b>)! The flight was halted on the runway, and <b>${boy}</b> stepped off the plane to reunite with her!`;
-                    animateAirportClimax(true);
+                    playTone(523.25, 1046.5, 0.5, 'triangle');
+                    titleEl.innerText = "💖 Secret Happy Ending!";
+                    titleEl.style.color = "#34d399";
+                    scoreEl.innerHTML = `⏱️ Time: <b>${formattedTaken}</b> | 🔥 Near-Misses: <b>${nearMissCount}</b> | 🏆 Best: <b>${bestMin}m ${bestSec}s</b>`;
+                    storyEl.innerHTML = `Unbelievable speed! <b>${girl}</b> reached Terminal 2 before boarding closed and stopped <b>${boy}</b> at the gate. He cancelled his flight to stay with her!`;
+                    drawClimaxScene(true);
                 } else {
-                    title.innerText = "Too Late... 💔";
-                    story.innerHTML = `<b>${girl}</b> raced through the rain and heavy traffic to reach the airport gates, only to watch <b>${boy}</b>'s plane take off right in front of her eyes...`;
-                    animateAirportClimax(false);
+                    playTone(330, 196, 0.5, 'sine');
+                    titleEl.innerText = "✈️ Too Late at the Airport...";
+                    titleEl.style.color = "#fbbf24";
+                    scoreEl.innerHTML = `⏱️ Time: <b>${formattedTaken}</b> | 🔥 Near-Misses: <b>${nearMissCount}</b> | 🏆 Best: <b>${bestMin}m ${bestSec}s</b>`;
+                    storyEl.innerHTML = `<b>${girl}</b> reached the airport with ${timeLeft}s left, but <b>${boy}</b>'s flight had already taken off into the night sky... <br><span style="color:#fde047;font-size:12px;">(Hint: Finish under 1m 45s to unlock the Secret Happy Ending!)</span>`;
+                    drawClimaxScene(false);
                 }
-                scoreSummary.innerHTML = `⏱️ Time: <b>${formattedTime}</b> | 🏆 Best: <b>${bestFormatted}</b> | 🔥 Close Calls: <b>${nearMissCount}</b>`;
             } else if (reason === "crash") {
-                title.innerText = "Crashed in Traffic! 💥";
-                scoreSummary.innerHTML = `📍 Distance: <b>${distPercent}%</b> | 🔥 Close Calls: <b>${nearMissCount}</b>`;
-                story.innerHTML = `<b>${girl}</b> crashed in city traffic! Her superbike went down before she could reach <b>${boy}</b> at the airport.`;
+                titleEl.innerText = "💥 Superbike Crashed!";
+                titleEl.style.color = "#f43f5e";
+                scoreEl.innerHTML = `📍 Progress: <b>${Math.floor((distanceCovered / totalDistance) * 100)}%</b> | 🔥 Near-Misses: <b>${nearMissCount}</b>`;
+                storyEl.innerHTML = `<b>${girl}</b> crashed in heavy city traffic before reaching the airport, and <b>${boy}</b>'s plane departed without a goodbye.`;
             } else {
-                title.innerText = "Time's Up! ⏱️";
-                scoreSummary.innerHTML = `📍 Distance: <b>${distPercent}%</b> | 🔥 Close Calls: <b>${nearMissCount}</b>`;
-                story.innerHTML = `Time ran out! <b>${girl}</b> got stuck in city traffic while <b>${boy}</b>'s flight departed on schedule.`;
+                titleEl.innerText = "⏳ Time Ran Out!";
+                titleEl.style.color = "#fbbf24";
+                scoreEl.innerHTML = `📍 Progress: <b>${Math.floor((distanceCovered / totalDistance) * 100)}%</b> | 🔥 Near-Misses: <b>${nearMissCount}</b>`;
+                storyEl.innerHTML = `The 3-minute countdown ended! <b>${boy}</b>'s flight took off while <b>${girl}</b> was still stuck in traffic.`;
             }
         }
     </script>
